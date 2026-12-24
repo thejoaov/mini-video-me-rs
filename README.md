@@ -61,7 +61,8 @@ compilado com suporte a ela.
 
 ## Instalação
 
-Você precisa do [Rust](https://rustup.rs) e dos
+Quando houver uma versão publicada, os instaladores ficam em
+[Releases](https://github.com/thejoaov/mini-video-me-rs/releases). Para compilar você mesmo, você precisa do [Rust](https://rustup.rs) e dos
 [pré-requisitos do Tauri](https://tauri.app/start/prerequisites/) para o seu sistema.
 
 ```sh
@@ -125,6 +126,19 @@ cargo test                            # testa o core
 
 Com `MINI_VIDEO_ME_CONFIG=/caminho/config.json` o app usa outro arquivo de preferências, bom para
 testar sem mexer no seu.
+
+### Publicar uma versão
+
+O workflow [Release](.github/workflows/release.yml) soma um à última tag, roda o CI, gera os
+instaladores dos três sistemas e só então cria a tag e a release:
+
+```sh
+gh workflow run release.yml                      # 4.0.2 → 4.0.3
+gh workflow run release.yml -f increment=minor   # 4.0.2 → 4.1.0
+gh workflow run release.yml -f dry_run=true      # só gera os instaladores, sem publicar
+```
+
+Para escolher o número, envie a tag: `git tag v5.0.0 && git push origin v5.0.0`.
 
 ## Licença
 

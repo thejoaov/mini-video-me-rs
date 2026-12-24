@@ -1,23 +1,65 @@
 name: Release
 
+# Run by hand, it increments the latest tag by itself. Pushing a tag releases exactly that version.
 on:
+  workflow_dispatch:
+    inputs:
+      increment:
+        description: What to increment from the latest tag
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: Only build the installers, without a tag or a release
+        type: boolean
+        default: false
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          INCREMENT: ${{ inputs.increment }}
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(.github/scripts/version.sh next "$INCREMENT")
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: **$version**" >> "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: version
     strategy:
-      fail-fast: false
       matrix:
         include:
           - os: macos-latest
             args: --target universal-apple-darwin
+          # The oldest Ubuntu available, so that the app also runs on older distributions.
           - os: ubuntu-22.04
           - os: windows-latest
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux libraries
@@ -30,12 +72,71 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
-      - uses: tauri-apps/tauri-action@v0
+      - name: Set the version
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: .github/scripts/version.sh set "$VERSION"
+      - name: Build the installers
+        working-directory: crates/app
+        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }} -- --locked
+      - name: Collect the installers
+        run: |
+          mkdir installers
+          find target -path '*/release/bundle/*' -type f \
+            \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
+            -exec cp {} installers/ \;
+          ls -l installers
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: crates/app
-          tagName: ${{ github.ref_name }}
-          releaseName: Mini Video Me RS ${{ github.ref_name }}
-          releaseDraft: true
-          args: ${{ matrix.args }}
+          name: installers-${{ runner.os }}
+          path: installers
+          if-no-files-found: error
+
+  # Last, so that a failed check or build leaves no tag and no release behind.
+  publish:
+    needs: [version, ci, build]
+    if: ${{ !inputs.dry_run && (github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: v${{ needs.version.outputs.version }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/installers
+          merge-multiple: true
+      - name: Create the tag
+        run: |
+          if git ls-remote --exit-code origin "refs/tags/$TAG" > /dev/null; then
+            echo "$TAG already exists"
+            exit
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .github/scripts/version.sh set "$VERSION"
+          git diff --quiet || git commit --all --message "Release $TAG"
+          git tag "$TAG"
+          # Both or neither: this fails if the branch moved on during the build.
+          git push --atomic origin "HEAD:$BRANCH" "$TAG"
+      - name: Publish the release
+        run: |
+          git fetch --tags --force origin
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2> /dev/null || true)
+          {
+            if [[ -n $previous ]]; then
+              echo "## O que mudou"
+              echo
+              git log --reverse --format='- %s (%h)' --invert-grep --grep='^Release v' "$previous..$TAG"
+              echo
+            fi
+            cat .github/release-notes.md
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$RUNNER_TEMP"/installers/* \
+            --verify-tag --title "Mini Video Me RS $TAG" --notes-file "$RUNNER_TEMP/notes.md"
