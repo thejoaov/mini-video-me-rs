@@ -1,0 +1,49 @@
+name: Homebrew
+
+# Points the cask in thejoaov/homebrew-tap at the latest release. Runs after each release, and by
+# hand when the cask itself changes.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      CASK: homebrew-tap/Casks/mini-video-me-rs.rb
+      ZIP: Mini-Video-Me-RS-macOS-universal.zip
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: thejoaov/homebrew-tap
+          token: ${{ secrets.PAT }}
+          path: homebrew-tap
+      - name: Update the cask
+        id: cask
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh release download "$tag" --pattern "$ZIP" --dir "$RUNNER_TEMP"
+          sha256=$(sha256sum "$RUNNER_TEMP/$ZIP" | cut -d ' ' -f 1)
+          mkdir -p "$(dirname "$CASK")"
+          sed -e "s/{{version}}/${tag#v}/" -e "s/{{sha256}}/$sha256/" .github/homebrew/cask.rb > "$CASK"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Push it
+        working-directory: homebrew-tap
+        env:
+          TAG: ${{ steps.cask.outputs.tag }}
+        run: |
+          git config user.name "thejoaov"
+          git config user.email "thejoaov@users.noreply.github.com"
+          git add Casks
+          if git diff --cached --quiet; then
+            echo "The cask is up to date"
+            exit
+          fi
+          git commit --message "chore(cask): sync mini-video-me-rs ${TAG#v}"
+          git push

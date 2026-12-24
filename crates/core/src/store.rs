@@ -339,6 +339,27 @@ impl Store {
         self.write(store)
     }
 
+    /// Changes only the given values. Each key is a path in the file: `/screen/large/width`.
+    pub fn update(&self, changes: Map<String, Value>) -> Result<()> {
+        let mut store = Value::Object(self.read()?);
+
+        for (path, value) in changes {
+            let mut slot = &mut store;
+            for key in path.split('/').skip(1) {
+                if !slot.is_object() {
+                    *slot = json!({});
+                }
+                slot = &mut slot[key];
+            }
+            *slot = value;
+        }
+
+        match store {
+            Value::Object(store) => self.write(store),
+            _ => Ok(()),
+        }
+    }
+
     pub fn reset(&self) -> Result<()> {
         self.set_all(defaults(self.platform))
     }
@@ -406,6 +427,28 @@ mod tests {
             json!({ "width": 200, "height": 300 })
         );
         assert_eq!(store.get("zoom").unwrap(), 1.1);
+    }
+
+    #[test]
+    fn an_update_leaves_the_rest_alone() {
+        let (_folder, store) =
+            store_with(r#"{ "mine": 1, "screen": { "large": { "width": 9 } } }"#);
+        let store = store.unwrap();
+        let change =
+            |path: &str, value: Value| store.update(Map::from_iter([(path.into(), value)]));
+
+        change("/screen/large/height", json!(700)).unwrap();
+        change("/themeOverrides/borderWidth", json!("0")).unwrap();
+        assert!(change("/zoom", json!("big")).is_err());
+
+        let saved = store.read().unwrap();
+        assert_eq!(saved["mine"], 1);
+        assert_eq!(
+            saved["screen"],
+            json!({ "large": { "width": 9, "height": 700 } })
+        );
+        assert_eq!(saved["themeOverrides"]["borderWidth"], "0");
+        assert_eq!(saved["zoom"], 1.1);
     }
 
     #[test]

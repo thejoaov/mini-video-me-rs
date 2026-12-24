@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Mini Video Me</title>
+    <link rel="stylesheet" href="settings.css">
+    <script type="module">
+      import start from './mini_video_me_ui.js'
+      start({ module_or_path: 'mini_video_me_ui_bg.wasm' })
+    </script>
+  </head>
+
+  <!-- `data-path` is where a value is in config.json, `data-text` is a key of src/settings/text.rs. -->
+  <body data-page="settings" hidden>
+    <nav role="tablist">
+      <button type="button" role="tab" id="tab-look" aria-controls="look" data-text="look"></button>
+      <button type="button" role="tab" id="tab-window" aria-controls="window" data-text="window"></button>
+      <button type="button" role="tab" id="tab-camera" aria-controls="camera" data-text="camera"></button>
+      <button type="button" role="tab" id="tab-shortcuts" aria-controls="shortcuts" data-text="shortcuts"></button>
+    </nav>
+
+    <form novalidate>
+      <section role="tabpanel" id="look" aria-labelledby="tab-look">
+        <div class="group">
+          <label class="row">
+            <span data-text="language"></span>
+            <select id="language" data-path="/language"></select>
+          </label>
+        </div>
+
+        <h2 data-text="theme"></h2>
+        <div class="group themes" id="themes" role="radiogroup"></div>
+
+        <h2 data-text="adjustments"></h2>
+        <div class="group">
+          <label class="row">
+            <span data-text="borderWidth"></span>
+            <input type="text" data-path="/themeOverrides/borderWidth" data-css="border-width" data-placeholder="fromTheme" data-optional>
+          </label>
+          <label class="row">
+            <span data-text="textColor"></span>
+            <input type="text" data-path="/themeOverrides/textColor" data-css="color" data-placeholder="fromTheme" data-optional>
+          </label>
+        </div>
+
+        <h2 data-text="customThemes"></h2>
+        <div id="custom-themes"></div>
+        <button type="button" id="add-theme" data-text="addTheme"></button>
+      </section>
+
+      <section role="tabpanel" id="window" aria-labelledby="tab-window">
+        <h2 data-text="size"></h2>
+        <div class="group">
+          <div class="row">
+            <span data-text="small"></span>
+            <span class="pair">
+              <input type="number" min="50" max="4000" step="1" data-path="/screen/initial/width" data-label="width">
+              <span>×</span>
+              <input type="number" min="50" max="4000" step="1" data-path="/screen/initial/height" data-label="height">
+            </span>
+          </div>
+          <div class="row">
+            <span data-text="large"></span>
+            <span class="pair">
+              <input type="number" min="50" max="4000" step="1" data-path="/screen/large/width" data-label="width">
+              <span>×</span>
+              <input type="number" min="50" max="4000" step="1" data-path="/screen/large/height" data-label="height">
+            </span>
+          </div>
+          <label class="row">
+            <span data-text="shadow"></span>
+            <input type="checkbox" data-path="/hasShadow">
+          </label>
+        </div>
+
+        <h2 data-text="shapes"></h2>
+        <p data-text="shapesHint"></p>
+        <div class="group" id="shapes"></div>
+        <button type="button" id="add-shape" data-text="addShape"></button>
+      </section>
+
+      <section role="tabpanel" id="camera" aria-labelledby="tab-camera">
+        <h2 data-text="image"></h2>
+        <div class="group">
+          <label class="row">
+            <span data-text="mirrored"></span>
+            <!-- The original mirrors the image while `flipHorizontal` is off. -->
+            <input type="checkbox" data-path="/flipHorizontal" data-inverted>
+          </label>
+          <label class="row">
+            <span data-text="zoom"></span>
+            <input type="number" min="0.1" max="10" step="any" data-path="/zoom">
+          </label>
+          <div class="row">
+            <span data-text="position"></span>
+            <span class="pair">
+              <input type="number" min="-100" max="100" step="any" data-path="/anchor/x" data-label="horizontal">
+              <span>×</span>
+              <input type="number" min="-100" max="100" step="any" data-path="/anchor/y" data-label="vertical">
+            </span>
+          </div>
+        </div>
+
+        <h2 data-text="capture"></h2>
+        <p data-text="captureHint"></p>
+        <div class="group">
+          <div class="row">
+            <span data-text="resolution"></span>
+            <span class="pair">
+              <input type="number" min="1" max="8192" step="1" data-path="/camera/width" data-label="width">
+              <span>×</span>
+              <input type="number" min="1" max="8192" step="1" data-path="/camera/height" data-label="height">
+            </span>
+          </div>
+          <label class="row">
+            <span data-text="frameRate"></span>
+            <input type="number" min="1" max="240" step="any" data-path="/camera/frameRate">
+          </label>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="shortcuts" aria-labelledby="tab-shortcuts">
+        <p data-text="shortcutsHint"></p>
+        <h2 data-text="everywhere"></h2>
+        <div class="group" data-shortcuts="global">
+          <label class="row"><span data-text="moveUp"></span><input data-path="/shortcuts/moveCamera/up"></label>
+          <label class="row"><span data-text="moveDown"></span><input data-path="/shortcuts/moveCamera/down"></label>
+          <label class="row"><span data-text="moveLeft"></span><input data-path="/shortcuts/moveCamera/left"></label>
+          <label class="row"><span data-text="moveRight"></span><input data-path="/shortcuts/moveCamera/right"></label>
+          <label class="row"><span data-text="toggleSize"></span><input data-path="/shortcuts/resizeCamera/toggle"></label>
+          <label class="row"><span data-text="hide"></span><input data-path="/shortcuts/hideCamera"></label>
+        </div>
+
+        <h2 data-text="focused"></h2>
+        <div class="group" data-shortcuts="window">
+          <label class="row"><span data-text="zoomIn"></span><input data-path="/shortcuts/zoom/in"></label>
+          <label class="row"><span data-text="zoomOut"></span><input data-path="/shortcuts/zoom/out"></label>
+          <label class="row"><span data-text="resetZoom"></span><input data-path="/shortcuts/reset"></label>
+          <label class="row"><span data-text="offsetUp"></span><input data-path="/shortcuts/adjustCameraOffset/up"></label>
+          <label class="row"><span data-text="offsetDown"></span><input data-path="/shortcuts/adjustCameraOffset/down"></label>
+          <label class="row"><span data-text="offsetLeft"></span><input data-path="/shortcuts/adjustCameraOffset/left"></label>
+          <label class="row"><span data-text="offsetRight"></span><input data-path="/shortcuts/adjustCameraOffset/right"></label>
+          <label class="row"><span data-text="mirror"></span><input data-path="/shortcuts/flipHorizontal"></label>
+          <label class="row"><span data-text="nextShape"></span><input data-path="/shortcuts/toggleShapes"></label>
+          <label class="row"><span data-text="nextCamera"></span><input data-path="/shortcuts/toggleCam"></label>
+          <label class="row"><span data-text="toggleSize"></span><input data-path="/shortcuts/toggleWindowSize"></label>
+          <label class="row"><span data-text="openSettings"></span><input data-path="/shortcuts/openPreferencesFile"></label>
+        </div>
+      </section>
+    </form>
+
+    <footer>
+      <button type="button" id="open-file" data-text="openFile"></button>
+      <button type="button" id="reset" data-text="resetAll"></button>
+      <output id="status" aria-live="polite"></output>
+      <button type="submit" id="save" data-text="save"></button>
+    </footer>
+
+    <template id="shape">
+      <div class="row">
+        <i class="preview"></i>
+        <input type="text" data-css="clip-path" data-label="shape">
+        <button type="button" class="remove" data-label="remove">×</button>
+      </div>
+    </template>
+
+    <template id="custom-theme">
+      <div class="group">
+        <div class="row">
+          <i class="preview"></i>
+          <input type="text" data-key="displayName" data-label="name" required>
+          <button type="button" class="remove" data-label="remove">×</button>
+        </div>
+        <label class="row"><span data-text="borderColor"></span><input type="text" data-key="borderColor" data-css="background"></label>
+        <label class="row"><span data-text="borderWidth"></span><input type="text" data-key="borderWidth" data-css="border-width"></label>
+        <label class="row"><span data-text="textColor"></span><input type="text" data-key="textColor" data-css="color"></label>
+      </div>
+    </template>
+  </body>
+</html>

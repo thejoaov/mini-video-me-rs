@@ -39,6 +39,10 @@ São comportamentos do original que parecem estranhos e foram mantidos de propó
 
 ## O que é diferente
 
+- **As preferências têm uma janela.** No original, `Settings` abre o `config.json` no editor. Aqui abre
+  uma janela que salva nesse mesmo arquivo e tem um botão para abri-lo. O que é salvo por ela vale na
+  hora; editar o arquivo à mão continua reiniciando o app.
+- **A versão é a do port**, que começou em 1.0.0. Na comparação, o original recebe esse mesmo número.
 - **Sem Electron.** A página roda na webview do próprio sistema (WebKit no macOS e no Linux, WebView2
   no Windows), então pequenas diferenças de renderização entre motores são possíveis.
 - Arrastar a janela é feito pela página, porque `-webkit-app-region` só existe no Electron. Por isso o

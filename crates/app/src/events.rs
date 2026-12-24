@@ -23,7 +23,11 @@ pub enum Event {
     OpenPreferences,
     WindowMoved,
     ResetConfirmed,
+    /// Someone edited the file.
     PreferencesChanged,
+    /// The settings window did.
+    PreferencesSaved,
+    PauseShortcuts(bool),
     ResumeWatching,
 }
 
@@ -72,14 +76,13 @@ fn handle_pending(app: &AppHandle) {
     let events = app.state::<Events>();
 
     // Taken when an event causes another: whoever holds it gets to that one next.
-    let Ok(mut process) = events.process.try_lock() else {
-        return;
-    };
-    let Some(process) = process.as_mut() else {
+    let Ok(mut slot) = events.process.try_lock() else {
         return;
     };
 
-    while let Some(event) = events.next() {
+    while let Some(process) = slot.as_mut() {
+        let Some(event) = events.next() else { return };
+
         let result = match event {
             Event::Shortcut(shortcut) => process.on_shortcut(shortcut),
             Event::Menu(action) => process.on_menu(action),
@@ -95,6 +98,25 @@ fn handle_pending(app: &AppHandle) {
             Event::PreferencesChanged => {
                 process.on_store_file_changed();
                 Ok(())
+            }
+            Event::PreferencesSaved => match slot.take().map(MainProcess::relaunch) {
+                Some(Ok(process)) => {
+                    *slot = Some(process);
+                    Ok(())
+                }
+                // Starting from scratch shows what is wrong with the file.
+                _ => {
+                    app.request_restart();
+                    return;
+                }
+            },
+            Event::PauseShortcuts(paused) => {
+                process.host().unregister_shortcuts();
+                if paused {
+                    Ok(())
+                } else {
+                    process.register_shortcuts()
+                }
             }
             Event::ResumeWatching => {
                 process.resume_watching();

@@ -2,7 +2,7 @@
 
 use mini_video_me_core::VideoDevice;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -23,13 +23,20 @@ pub async fn preferences() -> Result<Value, JsValue> {
     Ok(serde_wasm_bindgen::from_value(preferences)?)
 }
 
+async fn ask(command: &str, arguments: Value) -> Result<JsValue, JsValue> {
+    let arguments = arguments.serialize(&serde_wasm_bindgen::Serializer::json_compatible())?;
+    invoke(command, arguments).await
+}
+
+/// `changes` is keyed by where each value is in the file, such as `/screen/large/width`.
+pub async fn save_preferences(changes: &Map<String, Value>) -> Result<(), JsValue> {
+    ask("save_preferences", json!({ "changes": changes })).await?;
+    Ok(())
+}
+
 fn call(command: &'static str, arguments: Value) {
     spawn_local(async move {
-        let sent = match arguments.serialize(&serde_wasm_bindgen::Serializer::json_compatible()) {
-            Ok(arguments) => invoke(command, arguments).await,
-            Err(error) => Err(error.into()),
-        };
-        if let Err(error) = sent {
+        if let Err(error) = ask(command, arguments).await {
             log_error(&error);
         }
     });
@@ -49,6 +56,18 @@ pub fn toggle_window_size() {
 
 pub fn open_preferences() {
     call("open_preferences", json!({}));
+}
+
+pub fn open_preferences_file() {
+    call("open_preferences_file", json!({}));
+}
+
+pub fn reset_preferences() {
+    call("reset_preferences", json!({}));
+}
+
+pub fn pause_shortcuts(paused: bool) {
+    call("pause_shortcuts", json!({ "paused": paused }));
 }
 
 pub fn start_dragging() {

@@ -9,6 +9,8 @@ mod desktop;
 mod events;
 #[cfg(target_os = "macos")]
 mod macos;
+mod settings;
+mod tray;
 mod watcher;
 
 use std::{env, error::Error, path::PathBuf};
@@ -32,6 +34,10 @@ fn main() {
             commands::active_camera,
             commands::toggle_window_size,
             commands::open_preferences,
+            commands::open_preferences_file,
+            commands::reset_preferences,
+            commands::save_preferences,
+            commands::pause_shortcuts,
             commands::start_dragging,
         ])
         .setup(|app| {

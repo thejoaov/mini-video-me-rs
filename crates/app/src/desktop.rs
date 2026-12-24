@@ -1,76 +1,70 @@
 //! The real desktop behind [`Host`].
 
-use std::{collections::HashMap, path::Path, thread, time::Duration};
+use std::{path::Path, thread, time::Duration};
 
 use mini_video_me_core::{
-    Action, Bounds, Host, Item, Kind, Shortcut, TITLE, ToRenderer, WindowOptions, displays::Display,
+    Bounds, Host, Item, Shortcut, TITLE, ToRenderer, WindowOptions, displays::Display,
 };
 use tauri::{
-    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
-    image::Image,
-    menu::{
-        CheckMenuItemBuilder, IconMenuItemBuilder, IsMenuItem, Menu, MenuItemBuilder,
-        PredefinedMenuItem, Submenu, SubmenuBuilder,
-    },
-    tray::{TrayIcon, TrayIconBuilder},
+    AppHandle, Emitter, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
     webview::{PermissionKind, PermissionResponse},
 };
 #[cfg(not(target_os = "macos"))]
 use tauri::{LogicalPosition, LogicalSize};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     accelerator,
     events::{Event, send},
+    settings,
+    tray::Tray,
 };
 
 pub const WINDOW: &str = "main";
 
 pub struct Desktop {
     app: AppHandle,
-    icon: Image<'static>,
-    tray: TrayIcon,
+    tray: Tray,
     window: Option<WebviewWindow>,
 }
 
-/// What each menu item does, by its id. The tray's click handler reads it.
-#[derive(Default)]
-struct Actions(std::sync::Mutex<HashMap<String, Action>>);
-
 impl Desktop {
     pub fn new(app: &AppHandle) -> tauri::Result<Self> {
-        let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-        app.manage(Actions::default());
-
-        let tray = TrayIconBuilder::with_id("tray")
-            .icon(icon.clone())
-            .icon_as_template(true)
-            .tooltip(TITLE)
-            .show_menu_on_left_click(true)
-            .on_menu_event(|app, event| {
-                let actions = app.state::<Actions>();
-                let action = actions
-                    .0
-                    .lock()
-                    .ok()
-                    .and_then(|it| it.get(event.id().as_ref()).cloned());
-                if let Some(action) = action {
-                    send(app, Event::Menu(action));
-                }
-            })
-            .build(app)?;
-
         Ok(Self {
             app: app.clone(),
-            icon,
-            tray,
+            tray: Tray::new(app)?,
             window: None,
         })
     }
 
+    pub fn unregister_shortcuts(&self) {
+        if let Err(error) = self.app.global_shortcut().unregister_all() {
+            eprintln!("{error}");
+        }
+    }
+
+    /// The window is still there when the app starts over with new settings.
+    fn try_reuse_window(
+        &self,
+        window: &WebviewWindow,
+        options: WindowOptions,
+    ) -> tauri::Result<()> {
+        self.unregister_shortcuts();
+
+        window.set_shadow(options.has_shadow)?;
+        #[cfg(target_os = "macos")]
+        crate::macos::center(window, options.width, options.height);
+        #[cfg(not(target_os = "macos"))]
+        window.set_size(LogicalSize::new(options.width, options.height))?;
+        window.show()?;
+        window.reload()
+    }
+
     fn try_create_window(&mut self, options: WindowOptions) -> tauri::Result<()> {
+        if let Some(window) = &self.window {
+            return self.try_reuse_window(window, options);
+        }
         let WindowOptions {
             has_shadow,
             width,
@@ -129,95 +123,6 @@ impl Desktop {
 
         self.window = Some(window);
         Ok(())
-    }
-
-    fn try_set_menu(&self, items: &[Item]) -> tauri::Result<()> {
-        let mut builder = MenuBuilder {
-            desktop: self,
-            actions: HashMap::new(),
-        };
-        let menu = Menu::new(&self.app)?;
-        for item in items {
-            menu.append(&*builder.build(item)?)?;
-        }
-
-        if let Ok(mut actions) = self.app.state::<Actions>().0.lock() {
-            *actions = builder.actions;
-        }
-        self.tray.set_menu(Some(menu))
-    }
-}
-
-struct MenuBuilder<'a> {
-    desktop: &'a Desktop,
-    actions: HashMap<String, Action>,
-}
-
-impl MenuBuilder<'_> {
-    fn id_for(&mut self, action: &Action) -> String {
-        let id = format!("tray-{}", self.actions.len());
-        self.actions.insert(id.clone(), action.clone());
-        id
-    }
-
-    fn submenu(
-        &mut self,
-        label: &str,
-        items: &[Item],
-        enabled: bool,
-    ) -> tauri::Result<Submenu<Wry>> {
-        let submenu = SubmenuBuilder::new(&self.desktop.app, label)
-            .enabled(enabled)
-            .build()?;
-        for item in items {
-            submenu.append(&*self.build(item)?)?;
-        }
-        Ok(submenu)
-    }
-
-    fn build(&mut self, item: &Item) -> tauri::Result<Box<dyn IsMenuItem<Wry>>> {
-        let app = &self.desktop.app;
-        // In a label `&` marks the key that picks the item; doubled, it is just an ampersand.
-        let label = item.label.replace('&', "&&");
-
-        Ok(match &item.kind {
-            Kind::Title => Box::new(
-                IconMenuItemBuilder::new(label)
-                    .icon(self.desktop.icon.clone())
-                    .enabled(false)
-                    .build(app)?,
-            ),
-            Kind::Separator => Box::new(PredefinedMenuItem::separator(app)?),
-            Kind::Button {
-                action,
-                accelerator,
-            } => {
-                let id = self.id_for(action);
-                let accelerator = match action {
-                    // What Electron gives to its `quit` role.
-                    Action::Quit if !cfg!(windows) => Some("CommandOrControl+Q"),
-                    _ => accelerator.as_deref(),
-                };
-                // Keys Tauri can't read cost the hint, not the item.
-                let with_keys = accelerator.and_then(|keys| {
-                    MenuItemBuilder::with_id(&id, &label)
-                        .accelerator(accelerator::from_electron(keys))
-                        .build(app)
-                        .ok()
-                });
-                Box::new(match with_keys {
-                    Some(item) => item,
-                    None => MenuItemBuilder::with_id(&id, &label).build(app)?,
-                })
-            }
-            Kind::Choice { action, is_current } => Box::new(
-                CheckMenuItemBuilder::with_id(self.id_for(action), label)
-                    .checked(*is_current)
-                    .enabled(!is_current)
-                    .build(app)?,
-            ),
-            Kind::Submenu { items, enabled } => Box::new(self.submenu(&label, items, *enabled)?),
-        })
     }
 }
 
@@ -359,7 +264,7 @@ impl Host for Desktop {
     }
 
     fn set_menu(&mut self, items: Vec<Item>) {
-        report(self.try_set_menu(&items));
+        report(self.tray.set_menu(items));
     }
 
     fn register_shortcut(&mut self, accelerator: &str, shortcut: Shortcut) {
@@ -379,14 +284,9 @@ impl Host for Desktop {
         }
     }
 
+    /// The original opens the file itself. Here it is a click away, in the settings window.
     fn open_file(&mut self, path: &Path) {
-        if let Err(error) = self
-            .app
-            .opener()
-            .open_path(path.to_string_lossy(), None::<&str>)
-        {
-            eprintln!("{}: {error}", path.display());
-        }
+        settings::open(&self.app, path);
     }
 
     fn ask_to_reset(&mut self, question: &str, yes: &str, no: &str) {

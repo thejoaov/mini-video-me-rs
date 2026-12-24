@@ -41,7 +41,11 @@ pub fn from_electron(accelerator: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use mini_video_me_core::{Platform, store::defaults};
+    use mini_video_me_core::{
+        Platform,
+        keyboard::{KeyPress, record_global},
+        store::defaults,
+    };
     use serde_json::Value;
     use tauri_plugin_global_shortcut::Shortcut;
 
@@ -79,6 +83,27 @@ mod tests {
             found.iter().for_each(|it| {
                 parse(it);
             });
+        }
+    }
+
+    #[test]
+    fn reads_every_shortcut_the_settings_record() {
+        let named = "ArrowUp ArrowDown ArrowLeft ArrowRight Equal Minus Comma Period Slash Backslash \
+            Semicolon Quote BracketLeft BracketRight Backquote NumpadAdd NumpadSubtract \
+            NumpadMultiply NumpadDivide NumpadDecimal Numpad0 Numpad9 Space Enter Backspace Delete \
+            Insert Home End PageUp PageDown KeyA KeyZ Digit0 Digit9 F1 F12 F24";
+
+        for code in named.split_whitespace() {
+            let event = KeyPress {
+                code: code.into(),
+                alt: true,
+                control: true,
+                ..KeyPress::default()
+            };
+            for platform in [Platform::Mac, Platform::Other] {
+                let recorded = record_global(&event, platform);
+                parse(&recorded.unwrap_or_else(|| panic!("{code} was not recorded")));
+            }
         }
     }
 

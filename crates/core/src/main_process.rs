@@ -119,6 +119,23 @@ impl<H: Host> MainProcess<H> {
         Ok(this)
     }
 
+    /// Starts over with the preferences as they are in the file now, leaving the window where it
+    /// was. The original can only restart the whole app.
+    pub fn relaunch(self) -> Result<Self> {
+        let (display, edge, size) = (
+            self.screen.display(),
+            self.screen.edge(),
+            self.screen.size(),
+        );
+
+        let mut this = Self::launch(self.host, self.store, self.platform)?;
+        this.on_menu(Action::MoveToDisplay(display))?;
+        this.on_menu(Action::SetSize(size))?;
+        // Every one of these also keeps the app from restarting because of its own change.
+        this.on_menu(Action::MoveToEdge(edge))?;
+        Ok(this)
+    }
+
     pub fn host(&mut self) -> &mut H {
         &mut self.host
     }
@@ -127,7 +144,7 @@ impl<H: Host> MainProcess<H> {
         &self.store
     }
 
-    fn register_shortcuts(&mut self) -> Result<()> {
+    pub fn register_shortcuts(&mut self) -> Result<()> {
         let shortcuts = self.store.get("shortcuts")?;
         let movement = &shortcuts["moveCamera"];
 
@@ -289,5 +306,108 @@ impl<H: Host> MainProcess<H> {
 
     pub fn resume_watching(&mut self) {
         self.restarts_on_change = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Map, json};
+
+    use super::*;
+    use crate::{Edge, Size};
+
+    #[derive(Default)]
+    struct FakeHost {
+        window: Bounds,
+        shortcuts: Vec<String>,
+        restarts: usize,
+    }
+
+    impl Host for FakeHost {
+        fn displays(&self) -> Vec<Display> {
+            [(1, 0.0), (2, 1000.0)]
+                .map(|(id, x)| {
+                    let area = Bounds {
+                        x,
+                        y: 0.0,
+                        width: 1000.0,
+                        height: 800.0,
+                    };
+                    Display {
+                        id,
+                        name: None,
+                        bounds: area,
+                        work_area: area,
+                    }
+                })
+                .into()
+        }
+        fn system_profiler(&self) -> String {
+            String::new()
+        }
+        fn create_window(&mut self, options: WindowOptions) {
+            self.shortcuts.clear();
+            self.window = Bounds {
+                x: 0.0,
+                y: 0.0,
+                width: options.width,
+                height: options.height,
+            };
+        }
+        fn bounds(&self) -> Bounds {
+            self.window
+        }
+        fn set_bounds(&mut self, bounds: Bounds) {
+            self.window = bounds;
+        }
+        fn set_position(&mut self, x: f64, y: f64) {
+            (self.window.x, self.window.y) = (x, y);
+        }
+        fn register_shortcut(&mut self, accelerator: &str, _: Shortcut) {
+            self.shortcuts.push(accelerator.to_owned());
+        }
+        fn restart(&mut self) {
+            self.restarts += 1;
+        }
+        fn set_maximum_size(&mut self, _: f64, _: f64) {}
+        fn set_visible(&mut self, _: bool) {}
+        fn send(&mut self, _: ToRenderer) {}
+        fn set_menu(&mut self, _: Vec<Item>) {}
+        fn open_file(&mut self, _: &std::path::Path) {}
+        fn ask_to_reset(&mut self, _: &str, _: &str, _: &str) {}
+        fn resume_watching_later(&mut self) {}
+        fn quit(&mut self) {}
+    }
+
+    #[test]
+    fn a_relaunch_applies_the_settings_and_keeps_the_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(folder.path().join("config.json"), Platform::Mac).unwrap();
+        let mut process =
+            MainProcess::launch(FakeHost::default(), store.clone(), Platform::Mac).unwrap();
+        process.on_menu(Action::MoveToDisplay(2)).unwrap();
+        process.on_menu(Action::SetSize(Size::Large)).unwrap();
+        process.on_menu(Action::MoveToEdge(Edge::TopLeft)).unwrap();
+        let before = process.host.window;
+
+        let changes = [
+            ("/screen/large/width".to_owned(), json!(500)),
+            ("/shortcuts/hideCamera".to_owned(), json!("Alt+H")),
+        ];
+        store.update(Map::from_iter(changes)).unwrap();
+        let mut process = process.relaunch().unwrap();
+
+        let after = process.host.window;
+        assert_eq!((after.x, after.y), (before.x, before.y));
+        assert_eq!((after.width, after.height), (500.0, 600.0));
+        assert_eq!(process.host.shortcuts.len(), 6);
+        assert!(process.host.shortcuts.contains(&"Alt+H".to_owned()));
+
+        // The change came from the app itself. Later ones, from an editor, restart it.
+        process.on_store_file_changed();
+        assert_eq!(process.host.restarts, 0);
+        process.resume_watching();
+        process.on_store_file_changed();
+        assert_eq!(process.host.restarts, 1);
     }
 }

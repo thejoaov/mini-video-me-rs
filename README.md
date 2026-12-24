@@ -35,7 +35,7 @@ Uma janelinha com a sua webcam, sempre por cima de tudo (até de apps em tela ch
 gravações, aulas e lives.
 
 - 👨‍🚀 Atalhos de teclado, inclusive globais
-- ⚙️ Tudo configurável em um arquivo JSON
+- ⚙️ Uma janela de preferências, que salva em um arquivo JSON
 - 💅 12 temas, mais os seus
 - 🔷 Qualquer forma que o `clip-path` do CSS desenhe
 - 🌎 Português, inglês, espanhol e o idioma que você quiser adicionar
@@ -61,8 +61,21 @@ compilado com suporte a ela.
 
 ## Instalação
 
-Quando houver uma versão publicada, os instaladores ficam em
-[Releases](https://github.com/thejoaov/mini-video-me-rs/releases). Para compilar você mesmo, você precisa do [Rust](https://rustup.rs) e dos
+No macOS, com o [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask thejoaov/tap/mini-video-me-rs
+```
+
+No Windows e no Linux, baixe o instalador em
+[Releases](https://github.com/thejoaov/mini-video-me-rs/releases/latest). O ZIP para macOS também está lá,
+assinado e notarizado pela Apple.
+
+Na primeira vez, o sistema pede permissão para usar a câmera.
+
+### Compilar
+
+Você precisa do [Rust](https://rustup.rs) e dos
 [pré-requisitos do Tauri](https://tauri.app/start/prerequisites/) para o seu sistema.
 
 ```sh
@@ -75,8 +88,7 @@ cd crates/app
 cargo tauri build
 ```
 
-O instalador fica em `target/release/bundle`. Na primeira vez, o sistema pede permissão para usar a
-câmera.
+O app fica em `target/release/bundle`.
 
 ## Atalhos
 
@@ -98,16 +110,21 @@ Para mover a janela, arraste. Dois cliques trocam o tamanho.
 
 ## Preferências
 
-Abra o menu do ícone na bandeja e clique em `Settings`. O app reinicia sozinho quando você salva.
+<p align="center">
+  <img src=".github/settings.png" width="420" alt="A janela de preferências, com os temas para escolher" />
+</p>
 
-- **Borda:** em `themeOverrides`, `"borderWidth": "0"` remove a borda e `"10px"` a deixa mais grossa.
-- **Formas:** cada item de `shapes` é um valor de
+Clique em `Preferências` no menu do ícone, ou aperte <kbd>⌘</kbd> <kbd>,</kbd>. Dá para mudar idioma,
+tema, borda, tamanhos, formas, câmera e atalhos, e o que você salva vale na hora.
+
+- **Borda:** `0` remove a borda e `10px` a deixa mais grossa.
+- **Formas:** cada uma é um valor de
   [`clip-path`](https://developer.mozilla.org/pt-BR/docs/Web/CSS/clip-path). O
   [Clippy](https://bennettfeely.com/clippy/) ajuda a desenhar.
-- **Tamanho:** `screen.initial` e `screen.large`.
-- **Temas e idiomas:** adicione os seus em `customThemes` e `customLanguages`.
+- **Meus temas:** crie os seus, com qualquer cor ou degradê do CSS.
 
-`Reset Settings`, no mesmo menu, volta tudo ao padrão.
+Tudo fica em um `config.json`, que o botão `Abrir JSON` mostra. Editar o arquivo à mão também funciona, e
+é por ele que se adicionam idiomas, em `customLanguages`. `Resetar tudo` volta ao padrão.
 
 ## Por dentro
 
@@ -130,15 +147,28 @@ testar sem mexer no seu.
 ### Publicar uma versão
 
 O workflow [Release](.github/workflows/release.yml) soma um à última tag, roda o CI, gera os
-instaladores dos três sistemas e só então cria a tag e a release:
+instaladores, assina e notariza o app para macOS e só então cria a tag, a release e atualiza o
+[tap do Homebrew](https://github.com/thejoaov/homebrew-tap):
 
 ```sh
-gh workflow run release.yml                      # 4.0.2 → 4.0.3
-gh workflow run release.yml -f increment=minor   # 4.0.2 → 4.1.0
-gh workflow run release.yml -f dry_run=true      # só gera os instaladores, sem publicar
+gh workflow run release.yml                      # 1.0.0 → 1.0.1
+gh workflow run release.yml -f increment=minor   # 1.0.0 → 1.1.0
+gh workflow run release.yml -f dry_run=true      # só gera os instaladores, sem assinar nem publicar
 ```
 
-Para escolher o número, envie a tag: `git tag v5.0.0 && git push origin v5.0.0`.
+Para escolher o número, envie a tag: `git tag v2.0.0 && git push origin v2.0.0`.
+
+As credenciais ficam no ambiente `release` do repositório:
+
+| Tipo | Nome | O que é |
+| --- | --- | --- |
+| Segredo | `APPLE_CERTIFICATE` | O certificado Developer ID Application (`.p12`) em Base64 |
+| Segredo | `APPLE_CERTIFICATE_PASSWORD` | A senha do `.p12` |
+| Segredo | `APPLE_API_KEY_P8` | O conteúdo da chave `.p8` do App Store Connect |
+| Segredo | `PAT` | Um token do GitHub que possa escrever em `homebrew-tap` |
+| Variável | `APPLE_SIGNING_IDENTITY` | O nome completo do certificado |
+| Variável | `APPLE_API_ISSUER` | O Issuer ID da chave |
+| Variável | `APPLE_API_KEY` | O ID da chave |
 
 ## Licença
 

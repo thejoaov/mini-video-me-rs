@@ -3,6 +3,7 @@
 
 mod camera;
 mod native;
+mod settings;
 
 use std::{
     cell::{Cell, RefCell},
@@ -17,17 +18,35 @@ use web_sys::{
     Document, Element, HtmlElement, HtmlVideoElement, KeyboardEvent, MouseEvent, Window,
 };
 
+use crate::settings::Settings;
+
 #[wasm_bindgen(start)]
 fn start() {
     spawn_local(async {
         let opened = match native::preferences().await {
-            Ok(preferences) => Page::open(&preferences),
+            Ok(preferences) => open(preferences),
             Err(error) => Err(error),
         };
         if let Err(error) = opened {
             native::log_error(&error);
         }
     });
+}
+
+fn open(preferences: Value) -> Result<(), JsValue> {
+    let window = web_sys::window().ok_or("no window")?;
+    let document = window.document().ok_or("no document")?;
+    // The page runs in a webview, so the platform is only known at run time.
+    let platform = match window.navigator().platform()?.starts_with("Mac") {
+        true => Platform::Mac,
+        false => Platform::Other,
+    };
+
+    let page = document.body().and_then(|it| it.get_attribute("data-page"));
+    match page.as_deref() {
+        Some("settings") => Settings::open(document, platform, preferences),
+        _ => Page::open(window, document, platform, &preferences),
+    }
 }
 
 struct Page {
@@ -41,14 +60,12 @@ struct Page {
 }
 
 impl Page {
-    fn open(preferences: &Value) -> Result<(), JsValue> {
-        let window = web_sys::window().ok_or("no window")?;
-        let document = window.document().ok_or("no document")?;
-        // The page runs in a webview, so the platform is only known at run time.
-        let platform = match window.navigator().platform()?.starts_with("Mac") {
-            true => Platform::Mac,
-            false => Platform::Other,
-        };
+    fn open(
+        window: Window,
+        document: Document,
+        platform: Platform,
+        preferences: &Value,
+    ) -> Result<(), JsValue> {
         let (renderer, effects) = Renderer::new(preferences, platform);
 
         let page = Rc::new(Self {

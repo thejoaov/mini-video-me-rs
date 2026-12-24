@@ -1,0 +1,266 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f3f2f5, #1e1d22);
+  --panel: light-dark(#fff, #2a292f);
+  --field: light-dark(#f3f2f5, #1e1d22);
+  --line: light-dark(#0000001a, #ffffff1a);
+  --text: light-dark(#1d1c21, #f2f1f5);
+  --quiet: light-dark(#66636e, #a5a2ae);
+  --accent: light-dark(#7a4fd0, #b794ff);
+  --on-accent: light-dark(#fff, #1d1c21);
+  --wrong: light-dark(#c02636, #ff8a94);
+}
+
+* {
+  margin: 0;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+body {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif;
+  color: var(--text);
+  background: var(--back);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+nav {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+nav button {
+  border: 0;
+  background: none;
+}
+
+nav button[aria-selected='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+form {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+}
+
+h2 {
+  margin: 20px 2px 6px;
+  font-weight: 600;
+}
+
+section > h2:first-child {
+  margin-top: 0;
+}
+
+p {
+  margin: 0 2px 8px;
+  color: var(--quiet);
+}
+
+p + h2 {
+  margin-top: 12px;
+}
+
+.group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+#custom-themes .group {
+  margin-bottom: 8px;
+}
+
+.row {
+  min-height: 42px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row > span:first-child {
+  flex: 1;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--quiet);
+}
+
+button,
+select,
+input:not([type='checkbox']) {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--field);
+}
+
+input:not([type='checkbox']) {
+  width: 210px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+input[type='number'] {
+  width: 84px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview + input {
+  flex: 1;
+}
+
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+[data-shortcuts] input {
+  width: 150px;
+  text-align: center;
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+[data-shortcuts] input:focus {
+  outline: 2px solid var(--accent);
+}
+
+input.wrong {
+  border-color: var(--wrong);
+}
+
+section > button {
+  margin-top: 8px;
+}
+
+#custom-themes + button {
+  margin-top: 0;
+}
+
+.remove {
+  width: 28px;
+  padding: 0;
+  border: 0;
+  font-size: 18px;
+  color: var(--quiet);
+  background: none;
+}
+
+button:disabled {
+  opacity: 0.4;
+}
+
+.preview {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+}
+
+#custom-themes .preview {
+  border-radius: 50%;
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 4px;
+  padding: 8px;
+}
+
+.themes label {
+  padding: 8px 4px 6px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.themes input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.themes i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+}
+
+.themes i::after {
+  content: '';
+  margin: var(--width, 5px);
+  border-radius: 50%;
+  background: light-dark(#d9d6e0, #121214);
+}
+
+.themes label:has(:checked) {
+  background: var(--field);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.themes label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+
+#status {
+  flex: 1;
+  text-align: right;
+  color: var(--quiet);
+}
+
+#status.wrong {
+  color: var(--wrong);
+}
+
+#save {
+  border-color: transparent;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+}

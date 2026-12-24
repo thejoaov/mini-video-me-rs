@@ -69,16 +69,19 @@ export async function runRenderer(config, isMac, ops) {
     whenThemeUpdates: listen('theme'),
   }
 
+  // What the original asks for, word for word: jsdom trims characters that browsers keep.
+  const variables = new Map()
+  document.documentElement.style.setProperty = (name, value) => variables.set(name, String(value ?? ''))
+
   const snapshot = () => {
     const status = document.querySelector('.message-wrapper h3')
     const video = document.querySelector('video')
-    const root = document.documentElement.style
 
     note('screen', {
       status: status?.textContent ?? null,
       video: video && { transform: video.style.transform, stream: video.srcObject ?? null },
       isFramed: document.querySelector('#wrapper')?.className === 'has-border has-clip-path',
-      vars: ['--border-color', '--border-width', '--text-color', '--clip-path'].map((name) => root.getPropertyValue(name)),
+      vars: ['--border-color', '--border-width', '--text-color', '--clip-path'].map((name) => variables.get(name) ?? ''),
       cursor: document.body.style.cursor,
     })
   }

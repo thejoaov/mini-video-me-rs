@@ -52,11 +52,12 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --target universal-apple-darwin
+            args: --target universal-apple-darwin --bundles app
           # The oldest Ubuntu available, so that the app also runs on older distributions.
           - os: ubuntu-22.04
           - os: windows-latest
     runs-on: ${{ matrix.os }}
+    environment: release
     defaults:
       run:
         shell: bash
@@ -76,14 +77,64 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: .github/scripts/version.sh set "$VERSION"
+      - name: Read the Apple credentials
+        if: runner.os == 'macOS' && !inputs.dry_run
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ vars.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          PAT: ${{ secrets.PAT }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
+            APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8 PAT; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::Configure $name in the release environment."
+              exit 1
+            fi
+          done
+          (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8")
+      # With these variables Tauri signs the app, has Apple notarize it and staples the ticket.
+      - name: Build, sign and notarize the app
+        if: runner.os == 'macOS' && !inputs.dry_run
+        working-directory: crates/app
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ vars.APPLE_API_KEY }}
+          APPLE_API_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }} -- --locked
       - name: Build the installers
+        if: runner.os != 'macOS' || inputs.dry_run
         working-directory: crates/app
         run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }} -- --locked
+      - name: Check and zip the app
+        if: runner.os == 'macOS'
+        env:
+          IS_NOTARIZED: ${{ !inputs.dry_run }}
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle/macos
+          app="$bundle/Mini Video Me RS.app"
+          zip="$bundle/Mini-Video-Me-RS-macOS-universal.zip"
+          lipo "$app/Contents/MacOS/mini-video-me-rs" -verify_arch arm64 x86_64
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+          # What people get is what is in the zip.
+          ditto -x -k "$zip" "$RUNNER_TEMP/unzipped"
+          app="$RUNNER_TEMP/unzipped/Mini Video Me RS.app"
+          codesign --verify --deep --strict "$app"
+          if [[ $IS_NOTARIZED == true ]]; then
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose "$app"
+          fi
       - name: Collect the installers
         run: |
           mkdir installers
           find target -path '*/release/bundle/*' -type f \
-            \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
+            \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
             -exec cp {} installers/ \;
           ls -l installers
       - uses: actions/upload-artifact@v4
@@ -140,3 +191,8 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "$RUNNER_TEMP"/installers/* \
             --verify-tag --title "Mini Video Me RS $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  homebrew:
+    needs: publish
+    uses: ./.github/workflows/homebrew.yml
+    secrets: inherit

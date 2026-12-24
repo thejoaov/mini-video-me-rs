@@ -1,9 +1,13 @@
 //! What Electron does on macOS and Tauri does not: float above full screen apps, animate the
 //! window, and tell monitors apart.
 
+use std::ffi::c_void;
+
 use mini_video_me_core::{Bounds, displays::Display};
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSScreen, NSScreenSaverWindowLevel, NSWindow, NSWindowCollectionBehavior};
+use objc2_app_kit::{
+    NSMenu, NSScreen, NSScreenSaverWindowLevel, NSStatusItem, NSWindow, NSWindowCollectionBehavior,
+};
 use objc2_foundation::{NSNumber, NSPoint, NSRect, NSSize, ns_string};
 use tauri::{ActivationPolicy, AppHandle, WebviewWindow};
 
@@ -40,6 +44,26 @@ pub fn create_overlay(
 
     app.set_activation_policy(ActivationPolicy::Regular)?;
     Ok(window)
+}
+
+/// Hands the menu over to macOS, which then opens it whichever way the icon is pressed.
+///
+/// Tauri covers the icon with a view of its own that opens the menu, but only on real clicks.
+/// VoiceOver and the apps that tidy up the menu bar press the icon without one.
+pub fn attach_menu(item: &NSStatusItem, menu: *mut c_void) {
+    let Some(marker) = MainThreadMarker::new() else {
+        return;
+    };
+    // SAFETY: the pointer comes from a menu that was just built, and the item retains it.
+    item.setMenu(unsafe { menu.cast::<NSMenu>().as_ref() });
+
+    if let Some(button) = item.button(marker) {
+        for view in button.subviews() {
+            if view.class().name() == c"TaoTrayTarget" {
+                view.removeFromSuperview();
+            }
+        }
+    }
 }
 
 /// AppKit measures from the bottom left of the primary monitor, upwards. This turns a rectangle

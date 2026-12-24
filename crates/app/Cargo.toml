@@ -12,6 +12,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 mini-video-me-core.workspace = true
+# The version Tauri uses: the tray icon takes menus of the same type.
+muda = { version = "0.20", default-features = false }
 notify = "8"
 serde_json.workspace = true
 tauri = { version = "2", features = ["image-png", "macos-private-api", "tray-icon"] }
