@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mini Video Me RS",
+  "identifier": "com.thejoaov.mini-video-me-rs",
+  "build": {
+    "beforeDevCommand": "cargo xtask ui",
+    "beforeBuildCommand": "cargo xtask ui",
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; connect-src 'self' ipc: http://ipc.localhost",
+      "capabilities": ["page"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Utility",
+    "copyright": "Original © Mayk Brito. Rust port © João Victor.",
+    "shortDescription": "A small webcam player for your recordings.",
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "macOS": {
+      "entitlements": "entitlements.plist",
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
+  }
+}

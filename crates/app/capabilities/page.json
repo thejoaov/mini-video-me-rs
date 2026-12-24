@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "page",
+  "description": "All the page needs besides the app's own commands is to hear its events.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen"]
+}

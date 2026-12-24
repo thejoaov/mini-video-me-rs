@@ -1,0 +1,3 @@
+[submodule "parity/original"]
+	path = parity/original
+	url = https://github.com/maykbrito/mini-video-me.git

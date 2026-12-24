@@ -1,0 +1,33 @@
+[package]
+name = "mini-video-me-rs"
+description = "A small webcam player focused on providing an easy way to add and control your webcam during recordings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+mini-video-me-core.workspace = true
+notify = "8"
+serde_json.workspace = true
+tauri = { version = "2", features = ["image-png", "macos-private-api", "tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+
+# The version Tauri uses: the webview it hands over has to be the same type.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2"
+
+[lints]
+workspace = true
