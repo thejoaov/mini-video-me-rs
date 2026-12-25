@@ -7,8 +7,8 @@ use std::{
 
 use mini_video_me_core::{Action, Item, Kind, TITLE};
 use muda::{
-    CheckMenuItem, ContextMenu, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem,
-    Submenu, accelerator::Accelerator,
+    CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
+    accelerator::Accelerator,
 };
 use tauri::{
     AppHandle, Manager,
@@ -80,7 +80,7 @@ impl Tray {
                 .unwrap_or_else(PoisonError::into_inner) = builder.actions;
 
             #[cfg(target_os = "macos")]
-            let native = menu.ns_menu();
+            let native = muda::ContextMenu::ns_menu(&menu);
             tray.set_menu(Some(Box::new(menu)));
             #[cfg(target_os = "macos")]
             if let Some(item) = tray.ns_status_item() {
