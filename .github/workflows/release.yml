@@ -133,7 +133,8 @@ jobs:
       - name: Collect the installers
         run: |
           mkdir installers
-          find target -path '*/release/bundle/*' -type f \
+          # Tauri leaves the tools that make the AppImage next to it.
+          find target -path '*/release/bundle/*' -type f ! -name 'linuxdeploy*' \
             \( -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
             -exec cp {} installers/ \;
           ls -l installers
